@@ -17,10 +17,14 @@ generate_reference_obj.py                # Regenerates the static reference OBJ/
 
 ## Quick setup
 
+Ready to drop straight into Unity — no external packages or Package Manager dependencies required, just standard Unity APIs (`MonoBehaviour`, `MeshFilter`, `MeshRenderer`, etc.). Works on Unity 2021.3 LTS or newer, including Unity 6.
+
 1. Copy `Assets/SoftRobot` into an existing Unity project's `Assets` folder.
-2. Wait for Unity to compile the scripts (Unity 2021.3 LTS or newer, including Unity 6).
+2. Wait for Unity to compile the scripts.
 3. Choose **GameObject > 3D Object > Soft Robot (Constant Curvature)**.
-4. Select the new **Soft Robot** object and adjust `theta`/`phi` per section in the Inspector.
+4. Select the new **Soft Robot** object and adjust `theta`/`phi` per section in the Inspector — the mesh rebuilds automatically.
+
+Only need a static, non-moving model? Skip the scripts and drag `Assets/SoftRobot/Models/SoftRobot_DefaultPose.obj` directly into a scene.
 
 See [`Assets/SoftRobot/README.md`](Assets/SoftRobot/README.md) for the full MATLAB-to-Unity parameter mapping, driving the robot from code, and physics/RL integration notes.
 
