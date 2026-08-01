@@ -10,7 +10,31 @@ This asset recreates the supplied MATLAB `showRobot` geometry as a procedural Un
 4. Select the new **Soft Robot** object and adjust `theta` and `phi` in the Inspector.
 5. Assign materials if desired. If no material is assigned, Unity uses its default material.
 
-The scripts use standard Unity APIs and do not require an external package. They are intended for Unity 2021.3 LTS or newer, including Unity 6.
+The `Runtime` scripts use standard Unity APIs and do not require an external package. They are intended for Unity 2021.3 LTS or newer (developed on Unity 6000.5.6f1). `SoftRobotUrpSetup.cs` and `SoftRobotDemoSetup.cs` in `Editor` reference the Universal Render Pipeline — drop them if your target project uses the Built-in Render Pipeline instead.
+
+## Editor menu items
+
+| Menu item | Effect |
+|---|---|
+| **GameObject > 3D Object > Soft Robot (Constant Curvature)** | Adds a `SoftRobotConstantCurvature` object to the current scene at the selection |
+| **Soft Robot > Create or Open Demo Scene** | Builds (or reopens and refreshes) `Assets/Scenes/SoftRobotDemo.unity` — a robot, ground plane, light, and camera fully wired for Play mode |
+| **Soft Robot > Configure Universal Render Pipeline** | Creates/repairs the URP pipeline and renderer assets under `Assets/Settings` and assigns them as the project's default pipeline |
+
+`SoftRobotDemoSetup` also runs automatically via `[InitializeOnLoadMethod]` the first time the editor loads the project, so the demo scene exists without any manual steps.
+
+## Point-to-point demo motion
+
+`SoftRobotPointToPointMover` (in `Runtime`) moves the GameObject it's attached to smoothly between `pointA` and `pointB` in world space — it's what animates the robot in the auto-generated demo scene.
+
+| Field | Purpose |
+|---|---|
+| `pointA` / `pointB` | Endpoints of the travel path (world space) |
+| `speedMetresPerSecond` | Travel speed along the path |
+| `pingPong` | Loop back and forth instead of stopping at `pointB` |
+| `smoothMotion` | Ease in/out (smoothstep) instead of linear interpolation |
+| `faceTravelDirection` | Yaw the object to face its direction of travel |
+
+It only moves the transform — combine it with `SoftRobotConstantCurvature.SetPose` if you also want the bend pose to change during the traversal.
 
 ## MATLAB-to-Unity mapping
 
