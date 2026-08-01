@@ -7,6 +7,34 @@ namespace SoftRobotUnity
     {
         private const float Epsilon = 0.000001f;
 
+        // Single source of truth for the constant-curvature frame at parameter u in [0, 1]
+        // along a section. GetEndPose (u = 1) and CreateTube's per-ring loop both call this
+        // so the end caps / chained section-spacer positions can never drift out of sync with
+        // the tube surface. generate_reference_obj.py re-implements this same formula in
+        // Python (no shared build step exists) — keep both in sync if this changes.
+        private static void EvaluateFrame(
+            float length, float rho, float phi, Vector3 bendAxis, float u,
+            out Vector3 center, out Quaternion frame)
+        {
+            float localRho = rho * u;
+            frame = Mathf.Abs(rho) < Epsilon
+                ? Quaternion.identity
+                : Quaternion.AngleAxis(localRho * Mathf.Rad2Deg, bendAxis);
+
+            if (Mathf.Abs(rho) < Epsilon)
+            {
+                center = Vector3.forward * (length * u);
+            }
+            else
+            {
+                float curvatureRadius = length / rho;
+                center = new Vector3(
+                    curvatureRadius * (1f - Mathf.Cos(localRho)) * Mathf.Cos(phi),
+                    curvatureRadius * (1f - Mathf.Cos(localRho)) * Mathf.Sin(phi),
+                    curvatureRadius * Mathf.Sin(localRho));
+            }
+        }
+
         public static void GetEndPose(
             float length,
             float thetaDegrees,
@@ -17,23 +45,11 @@ namespace SoftRobotUnity
             float rho = 2f * thetaDegrees * Mathf.Deg2Rad;
             float phi = phiDegrees * Mathf.Deg2Rad;
             Vector3 bendAxis = new Vector3(-Mathf.Sin(phi), Mathf.Cos(phi), 0f);
-
-            if (Mathf.Abs(rho) < Epsilon)
-            {
-                endPosition = Vector3.forward * length;
-                endRotation = Quaternion.identity;
-                return;
-            }
-
-            float curvatureRadius = length / rho;
-            endPosition = new Vector3(
-                curvatureRadius * (1f - Mathf.Cos(rho)) * Mathf.Cos(phi),
-                curvatureRadius * (1f - Mathf.Cos(rho)) * Mathf.Sin(phi),
-                curvatureRadius * Mathf.Sin(rho));
-            endRotation = Quaternion.AngleAxis(rho * Mathf.Rad2Deg, bendAxis);
+            EvaluateFrame(length, rho, phi, bendAxis, 1f, out endPosition, out endRotation);
         }
 
         public static Mesh CreateStraightTube(
+            Mesh reuseMesh,
             float length,
             float radius,
             int longitudinalSubdivisions,
@@ -42,6 +58,7 @@ namespace SoftRobotUnity
             string meshName)
         {
             return CreateTube(
+                reuseMesh,
                 length,
                 radius,
                 0f,
@@ -52,7 +69,13 @@ namespace SoftRobotUnity
                 meshName);
         }
 
+        /// <param name="reuseMesh">
+        /// An existing mesh to clear and refill in place, or null to allocate a new one.
+        /// Callers should pass a mesh they already own (e.g. the previous frame's generated
+        /// mesh) to avoid allocating a new Mesh object on every rebuild.
+        /// </param>
         public static Mesh CreateTube(
+            Mesh reuseMesh,
             float length,
             float radius,
             float thetaDegrees,
@@ -78,24 +101,7 @@ namespace SoftRobotUnity
             for (int i = 0; i <= longitudinalSubdivisions; i++)
             {
                 float u = i / (float)longitudinalSubdivisions;
-                float localRho = rho * u;
-                Quaternion frame = Mathf.Abs(rho) < Epsilon
-                    ? Quaternion.identity
-                    : Quaternion.AngleAxis(localRho * Mathf.Rad2Deg, bendAxis);
-
-                Vector3 center;
-                if (Mathf.Abs(rho) < Epsilon)
-                {
-                    center = Vector3.forward * (length * u);
-                }
-                else
-                {
-                    float curvatureRadius = length / rho;
-                    center = new Vector3(
-                        curvatureRadius * (1f - Mathf.Cos(localRho)) * Mathf.Cos(phi),
-                        curvatureRadius * (1f - Mathf.Cos(localRho)) * Mathf.Sin(phi),
-                        curvatureRadius * Mathf.Sin(localRho));
-                }
+                EvaluateFrame(length, rho, phi, bendAxis, u, out Vector3 center, out Quaternion frame);
 
                 Vector3 ringX = frame * Vector3.right;
                 Vector3 ringY = frame * Vector3.up;
@@ -138,7 +144,9 @@ namespace SoftRobotUnity
                     radialSubdivisions, true);
             }
 
-            Mesh mesh = new Mesh { name = meshName };
+            Mesh mesh = reuseMesh != null ? reuseMesh : new Mesh();
+            mesh.Clear();
+            mesh.name = meshName;
             if (vertices.Count > 65535)
                 mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(vertices);

@@ -147,7 +147,9 @@ namespace SoftRobotUnity
                 sectionObject.transform.localRotation = chainRotation;
                 sectionObject.transform.localScale = Vector3.one;
 
+                string sectionMeshName = SectionNames[i] + " Mesh";
                 Mesh sectionMesh = ConstantCurvatureMesh.CreateTube(
+                    GetReusableMesh(sectionObject, sectionMeshName),
                     length,
                     radius,
                     poses[i].thetaDegrees,
@@ -155,7 +157,7 @@ namespace SoftRobotUnity
                     longitudinalSubdivisions,
                     radialSubdivisions,
                     capTubeEnds,
-                    SectionNames[i] + " Mesh");
+                    sectionMeshName);
                 AssignMesh(sectionObject, sectionMesh, materials[i], generateMeshColliders);
 
                 ConstantCurvatureMesh.GetEndPose(
@@ -175,13 +177,15 @@ namespace SoftRobotUnity
                     spacerObject.transform.localRotation = chainRotation;
                     spacerObject.transform.localScale = Vector3.one;
 
+                    string spacerMeshName = SpacerNames[i] + " Mesh";
                     Mesh spacerMesh = ConstantCurvatureMesh.CreateStraightTube(
+                        GetReusableMesh(spacerObject, spacerMeshName),
                         spacerLength,
                         spacerRadius,
                         Mathf.Max(1, longitudinalSubdivisions / 6),
                         radialSubdivisions,
                         true,
-                        SpacerNames[i] + " Mesh");
+                        spacerMeshName);
                     AssignMesh(spacerObject, spacerMesh, spacerMaterial, generateMeshColliders);
 
                     chainPosition += chainRotation * Vector3.forward * spacerLength;
@@ -193,6 +197,7 @@ namespace SoftRobotUnity
             sensorObject.transform.localRotation = chainRotation;
             sensorObject.transform.localScale = Vector3.one;
             Mesh sensorMesh = ConstantCurvatureMesh.CreateStraightTube(
+                GetReusableMesh(sensorObject, "Sensor Mesh"),
                 sensorLength,
                 sensorRadius,
                 Mathf.Max(1, longitudinalSubdivisions / 4),
@@ -239,14 +244,28 @@ namespace SoftRobotUnity
             return childObject;
         }
 
+        /// <summary>
+        /// Returns the child's current mesh if it looks like one we generated previously
+        /// (same expected name), so the caller can refill it in place instead of allocating
+        /// a new Mesh object every rebuild. Returns null otherwise.
+        /// </summary>
+        private static Mesh GetReusableMesh(GameObject target, string expectedMeshName)
+        {
+            Mesh mesh = target.GetComponent<MeshFilter>()?.sharedMesh;
+            return mesh != null && mesh.name == expectedMeshName ? mesh : null;
+        }
+
         private static void AssignMesh(GameObject target, Mesh mesh, Material material, bool addCollider)
         {
             MeshFilter filter = target.GetComponent<MeshFilter>();
             if (filter == null)
                 filter = target.AddComponent<MeshFilter>();
 
-            DestroyGeneratedMesh(filter.sharedMesh);
-            filter.sharedMesh = mesh;
+            if (filter.sharedMesh != mesh)
+            {
+                DestroyGeneratedMesh(filter.sharedMesh);
+                filter.sharedMesh = mesh;
+            }
 
             MeshRenderer renderer = target.GetComponent<MeshRenderer>();
             if (renderer == null)
@@ -274,6 +293,13 @@ namespace SoftRobotUnity
         {
             if (mesh == null || !mesh.name.EndsWith(" Mesh", StringComparison.Ordinal))
                 return;
+
+#if UNITY_EDITOR
+            // Never delete a real, saved project asset — only meshes we created at runtime,
+            // even if a user-authored asset happens to share our " Mesh" naming convention.
+            if (UnityEditor.EditorUtility.IsPersistent(mesh))
+                return;
+#endif
 
             if (Application.isPlaying)
                 Destroy(mesh);

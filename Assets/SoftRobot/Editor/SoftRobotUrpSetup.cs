@@ -19,7 +19,25 @@ namespace SoftRobotUnity.Editor
         [InitializeOnLoadMethod]
         private static void ConfigureOnEditorLoad()
         {
-            EditorApplication.delayCall += EnsureUrpIsConfigured;
+            EditorApplication.delayCall += EnsureUrpIsConfiguredIfMissing;
+        }
+
+        // Automatic path: only step in when the project has no render pipeline configured at
+        // all (a fresh clone of this project). Never overwrite a pipeline a host project already
+        // set up — copying Assets/SoftRobot into an existing project should not silently hijack
+        // its Graphics/Quality settings on the next domain reload.
+        private static void EnsureUrpIsConfiguredIfMissing()
+        {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            {
+                EditorApplication.delayCall += EnsureUrpIsConfiguredIfMissing;
+                return;
+            }
+
+            if (GraphicsSettings.defaultRenderPipeline != null)
+                return;
+
+            EnsureUrpIsConfigured();
         }
 
         [MenuItem("Soft Robot/Configure Universal Render Pipeline")]

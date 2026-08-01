@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Generate the static OBJ reference pose included with the Unity asset."""
+"""Generate the static OBJ reference pose included with the Unity asset.
+
+The curve math in Obj.tube() below is a hand-ported copy of
+ConstantCurvatureMesh.EvaluateFrame in
+Assets/SoftRobot/Runtime/ConstantCurvatureMesh.cs. There is no shared build
+step between Python and C#, so if that formula ever changes, update both or
+this reference model will silently drift from the live Unity mesh.
+"""
 
 from math import cos, pi, sin
 from pathlib import Path

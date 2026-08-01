@@ -54,11 +54,14 @@ namespace SoftRobotUnity.Editor
                 return;
             }
 
+            // Never mutate the scene while the game is running, and never force-exit Play mode
+            // here: this method also runs from the automatic InitializeOnLoadMethod/delayCall
+            // path on every domain reload, including the one Unity performs when entering Play
+            // mode itself — flipping isPlaying back off from that path would silently cancel the
+            // user's own Play button press. OnPlayModeStateChanged re-queues this once we're
+            // actually back in edit mode.
             if (EditorApplication.isPlaying)
-            {
-                EditorApplication.isPlaying = false;
                 return;
-            }
 
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(DemoScenePath) != null)
             {
