@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Soft Robot — Interactive Preview</title>
+<meta name="description" content="Drag-to-rotate WebGL preview of the jaomaisoftrobots constant-curvature soft robot, poseable via the same theta/phi parameters as SetPose().">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.85em%22 font-size=%2290%22>%F0%9F%A6%BE</text></svg>">
+<style>
+  :root {
+    --bg: #0a0e13;
+    --panel: #10151c;
+    --panel-2: #141b23;
+    --hairline: #223040;
+    --text: #dfe7ee;
+    --text-dim: #7c8a98;
+    --accent: #ffb454;
+    --accent-dim: #8a6636;
+    --sec1: #f14158;
+    --sec2: #d94fc9;
+    --sec3: #3a8bf0;
+    --focus: #ffb454;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    overflow: hidden;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 1.1rem 0.7rem;
+    border-bottom: 1px solid var(--hairline);
+    flex-wrap: wrap;
+  }
+
+  .title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .title span {
+    color: var(--accent);
+  }
+
+  .hint {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 0.01em;
+  }
+
+  .stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .stage canvas:active {
+    cursor: grabbing;
+  }
+
+  .stage-label {
+    position: absolute;
+    left: 1.1rem;
+    top: 0.9rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    pointer-events: none;
+    line-height: 1.6;
+  }
+
+  .stage-label b {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .dock {
+    border-top: 1px solid var(--hairline);
+    background: var(--panel);
+    padding: 0.85rem 1.1rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .dock-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .dock-title {
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  button {
+    font-family: inherit;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    padding: 0.4rem 0.65rem;
+    cursor: pointer;
+    transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+  }
+
+  button:hover {
+    border-color: var(--accent-dim);
+    color: var(--text);
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+
+  button[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #241605;
+  }
+
+  .channels {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .channel {
+    background: var(--panel-2);
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+    padding: 0.55rem 0.7rem 0.65rem;
+  }
+
+  .channel-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .swatch {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 1px;
+    flex: none;
+  }
+
+  .channel-name {
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1.1rem 1fr 3rem;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.32rem;
+  }
+
+  .row label {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+  }
+
+  .row output {
+    font-size: 0.68rem;
+    color: var(--text);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 2px;
+    background: var(--hairline);
+    border-radius: 999px;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #241605;
+    cursor: pointer;
+    margin-top: -5px;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #241605;
+    cursor: pointer;
+  }
+
+  input[type="range"]:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 640px) {
+    .channels {
+      grid-template-columns: 1fr;
+    }
+    .hint {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="title">jaomaisoftrobots <span>/</span> continuum arm viewer</div>
+  <div class="hint">drag to orbit · scroll to zoom · sliders bend each section</div>
+</div>
+
+<div class="stage">
+  <canvas id="gl" aria-label="Interactive 3D preview of the soft robot"></canvas>
+  <div class="stage-label">theta <b id="hudTheta">—</b>&nbsp;&nbsp;phi <b id="hudPhi">—</b></div>
+</div>
+
+<div class="dock">
+  <div class="dock-top">
+    <div class="dock-title">Pose — SetPose(θ, φ) per section</div>
+    <div class="actions">
+      <button id="btnAuto" type="button" aria-pressed="false">Auto-rotate</button>
+      <button id="btnReset" type="button">Reset pose</button>
+    </div>
+  </div>
+  <div class="channels">
+    <div class="channel">
+      <div class="channel-head"><span class="swatch" style="background:var(--sec1)"></span><span class="channel-name">Section 1</span></div>
+      <div class="row"><label for="t1">θ</label><input id="t1" type="range" min="-85" max="85" step="1" value="15" aria-label="Section 1 theta, degrees"><output for="t1" id="t1v">15°</output></div>
+      <div class="row"><label for="p1">φ</label><input id="p1" type="range" min="-180" max="180" step="1" value="0" aria-label="Section 1 phi, degrees"><output for="p1" id="p1v">0°</output></div>
+    </div>
+    <div class="channel">
+      <div class="channel-head"><span class="swatch" style="background:var(--sec2)"></span><span class="channel-name">Section 2</span></div>
+      <div class="row"><label for="t2">θ</label><input id="t2" type="range" min="-85" max="85" step="1" value="-10" aria-label="Section 2 theta, degrees"><output for="t2" id="t2v">-10°</output></div>
+      <div class="row"><label for="p2">φ</label><input id="p2" type="range" min="-180" max="180" step="1" value="90" aria-label="Section 2 phi, degrees"><output for="p2" id="p2v">90°</output></div>
+    </div>
+    <div class="channel">
+      <div class="channel-head"><span class="swatch" style="background:var(--sec3)"></span><span class="channel-name">Section 3</span></div>
+      <div class="row"><label for="t3">θ</label><input id="t3" type="range" min="-85" max="85" step="1" value="20" aria-label="Section 3 theta, degrees"><output for="t3" id="t3v">20°</output></div>
+      <div class="row"><label for="p3">φ</label><input id="p3" type="range" min="-180" max="180" step="1" value="-45" aria-label="Section 3 phi, degrees"><output for="p3" id="p3v">-45°</output></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- geometry constants (match SoftRobotConstantCurvature defaults) ----------
+  var SCALE = 0.001;
+  var SECTION_LEN = 40.0 * SCALE, SECTION_RAD = 5.5 * SCALE;
+  var SPACER_LEN = 3.0 * SCALE, SPACER_RAD = 6.5 * SCALE;
+  var SENSOR_LEN = 15.0 * SCALE, SENSOR_RAD = 3.5 * SCALE;
+  var LONGITUDINAL = 20, RADIAL = 16;
+
+  var COLORS = {
+    section1: [0.945, 0.255, 0.345],
+    section2: [0.850, 0.310, 0.790],
+    section3: [0.230, 0.545, 0.940],
+    spacer: [0.07, 0.075, 0.09],
+    sensor: [0.62, 0.66, 0.71],
+  };
+
+  // ---------- tiny linear algebra (row-major 3x3, plain arrays) ----------
+  function mat3Identity() { return [1, 0, 0, 0, 1, 0, 0, 0, 1]; }
+
+  function mat3Mul(a, b) {
+    var r = new Array(9);
+    for (var i = 0; i < 3; i++) {
+      for (var j = 0; j < 3; j++) {
+        var s = 0;
+        for (var k = 0; k < 3; k++) s += a[i * 3 + k] * b[k * 3 + j];
+        r[i * 3 + j] = s;
+      }
+    }
+    return r;
+  }
+
+  function mat3MulVec3(m, v) {
+    return [
+      m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
+      m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+      m[6] * v[0] + m[7] * v[1] + m[8] * v[2],
+    ];
+  }
+
+  function addVec3(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+  function subVec3(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function scaleVec3(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+  function crossVec3(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  }
+  function dotVec3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function lenVec3(a) { return Math.sqrt(dotVec3(a, a)); }
+  function normVec3(a) {
+    var l = lenVec3(a);
+    return l < 1e-12 ? [0, 0, 1] : scaleVec3(a, 1 / l);
+  }
+
+  function axisAngleMat3(axis, angle) {
+    var n = normVec3(axis);
+    var x = n[0], y = n[1], z = n[2];
+    var c = Math.cos(angle), s = Math.sin(angle), t = 1 - c;
+    return [
+      t * x * x + c, t * x * y - s * z, t * x * z + s * y,
+      t * x * y + s * z, t * y * y + c, t * y * z - s * x,
+      t * x * z - s * y, t * y * z + s * x, t * z * z + c,
+    ];
+  }
+
+  function rotX(angle) {
+    var c = Math.cos(angle), s = Math.sin(angle);
+    return [1, 0, 0, 0, c, -s, 0, s, c];
+  }
+
+  // ---------- constant-curvature tube, port of ConstantCurvatureMesh.cs ----------
+  function tubeGeometry(length, radius, thetaDeg, phiDeg, position, rotation, longitudinal, radial) {
+    var rho = 2 * thetaDeg * Math.PI / 180;
+    var phi = phiDeg * Math.PI / 180;
+    var axis = [-Math.sin(phi), Math.cos(phi), 0];
+    var straight = Math.abs(rho) < 1e-9;
+
+    var positions = [], normals = [];
+    for (var i = 0; i <= longitudinal; i++) {
+      var u = i / longitudinal;
+      var angle = rho * u;
+      var frame = straight ? mat3Identity() : axisAngleMat3(axis, angle);
+      var center;
+      if (straight) {
+        center = [0, 0, length * u];
+      } else {
+        var cr = length / rho;
+        center = [
+          cr * (1 - Math.cos(angle)) * Math.cos(phi),
+          cr * (1 - Math.cos(angle)) * Math.sin(phi),
+          cr * Math.sin(angle),
+        ];
+      }
+      for (var j = 0; j < radial; j++) {
+        var a = 2 * Math.PI * j / radial;
+        var radialLocal = [Math.cos(a) * radius, Math.sin(a) * radius, 0];
+        var worldPos = addVec3(position, mat3MulVec3(rotation, addVec3(center, mat3MulVec3(frame, radialLocal))));
+        positions.push(worldPos[0], worldPos[1], worldPos[2]);
+        var normalLocal = [Math.cos(a), Math.sin(a), 0];
+        var worldNormal = mat3MulVec3(rotation, mat3MulVec3(frame, normalLocal));
+        normals.push(worldNormal[0], worldNormal[1], worldNormal[2]);
+      }
+    }
+
+    var indices = [];
+    for (var ii = 0; ii < longitudinal; ii++) {
+      for (var jj = 0; jj < radial; jj++) {
+        var a0 = ii * radial + jj;
+        var b0 = (ii + 1) * radial + jj;
+        var c0 = (ii + 1) * radial + (jj + 1) % radial;
+        var d0 = ii * radial + (jj + 1) % radial;
+        indices.push(a0, b0, c0, a0, c0, d0);
+      }
+    }
+
+    var endLocal, endRotLocal;
+    if (straight) {
+      endLocal = [0, 0, length];
+      endRotLocal = mat3Identity();
+    } else {
+      var cr2 = length / rho;
+      endLocal = [
+        cr2 * (1 - Math.cos(rho)) * Math.cos(phi),
+        cr2 * (1 - Math.cos(rho)) * Math.sin(phi),
+        cr2 * Math.sin(rho),
+      ];
+      endRotLocal = axisAngleMat3(axis, rho);
+    }
+    var endPosition = addVec3(position, mat3MulVec3(rotation, endLocal));
+    var endRotation = mat3Mul(rotation, endRotLocal);
+    return { positions: positions, normals: normals, indices: indices, endPosition: endPosition, endRotation: endRotation };
+  }
+
+  function polygonNormal(points) {
+    var normal = [0, 0, 0];
+    for (var i = 0; i < points.length; i++) {
+      var p0 = points[i], p1 = points[(i + 1) % points.length];
+      normal = addVec3(normal, crossVec3(p0, p1));
+    }
+    var l = lenVec3(normal);
+    return l < 1e-12 ? [0, 0, 1] : scaleVec3(normal, 1 / l);
+  }
+
+  // appends a flat disc cap over one ring of a piece already written into verts/norms/indices
+  function capRing(verts, norms, indices, colors, color, ringStart, groupCentroid) {
+    var ring = [];
+    for (var j = 0; j < RADIAL; j++) {
+      var idx = ringStart + j;
+      ring.push([verts[idx * 3], verts[idx * 3 + 1], verts[idx * 3 + 2]]);
+    }
+    var ringCenter = [0, 0, 0];
+    for (var k = 0; k < ring.length; k++) ringCenter = addVec3(ringCenter, ring[k]);
+    ringCenter = scaleVec3(ringCenter, 1 / ring.length);
+
+    var normal = polygonNormal(ring);
+    if (dotVec3(normal, subVec3(ringCenter, groupCentroid)) < 0) normal = scaleVec3(normal, -1);
+
+    var centerIndex = verts.length / 3;
+    verts.push(ringCenter[0], ringCenter[1], ringCenter[2]);
+    norms.push(normal[0], normal[1], normal[2]);
+    colors.push(color[0], color[1], color[2]);
+
+    for (var j2 = 0; j2 < RADIAL; j2++) {
+      var a = ringStart + j2, b = ringStart + (j2 + 1) % RADIAL;
+      var vA = ring[j2], vB = ring[(j2 + 1) % RADIAL];
+      var triNormal = crossVec3(subVec3(vA, ringCenter), subVec3(vB, ringCenter));
+      if (dotVec3(triNormal, normal) >= 0) indices.push(centerIndex, a, b);
+      else indices.push(centerIndex, b, a);
+    }
+  }
+
+  // full section -> spacer -> section -> spacer -> section -> sensor chain,
+  // mirroring SoftRobotConstantCurvature.RebuildRobot()'s composition.
+  function buildRobot(poses) {
+    var verts = [], norms = [], colors = [], indices = [];
+    var position = [0, 0, 0];
+    var rotation = rotX(-Math.PI / 2); // stand the chain upright, like the demo scene root transform
+
+    var sectionColors = [COLORS.section1, COLORS.section2, COLORS.section3];
+    var firstRingStart = -1, firstGroupCentroid = null;
+    var lastRingStart = -1, lastGroupCentroid = null;
+
+    function appendPiece(geo, color) {
+      var offset = verts.length / 3;
+      for (var i = 0; i < geo.positions.length; i++) verts.push(geo.positions[i]);
+      for (var n = 0; n < geo.normals.length; n++) norms.push(geo.normals[n]);
+      var vertCount = geo.positions.length / 3;
+      for (var c = 0; c < vertCount; c++) colors.push(color[0], color[1], color[2]);
+      for (var idx = 0; idx < geo.indices.length; idx++) indices.push(geo.indices[idx] + offset);
+      return offset;
+    }
+
+    function groupCentroidFrom(offset, count) {
+      var sum = [0, 0, 0];
+      for (var i = 0; i < count; i++) {
+        sum[0] += verts[(offset + i) * 3];
+        sum[1] += verts[(offset + i) * 3 + 1];
+        sum[2] += verts[(offset + i) * 3 + 2];
+      }
+      return scaleVec3(sum, 1 / count);
+    }
+
+    for (var s = 0; s < 3; s++) {
+      var geo = tubeGeometry(SECTION_LEN, SECTION_RAD, poses[s][0], poses[s][1], position, rotation, LONGITUDINAL, RADIAL);
+      var offset = appendPiece(geo, sectionColors[s]);
+      var count = geo.positions.length / 3;
+      if (s === 0) {
+        firstRingStart = offset;
+        firstGroupCentroid = groupCentroidFrom(offset, count);
+      }
+      position = geo.endPosition;
+      rotation = geo.endRotation;
+
+      if (s < 2) {
+        var spacerLong = Math.max(1, Math.round(LONGITUDINAL / 3));
+        var sgeo = tubeGeometry(SPACER_LEN, SPACER_RAD, 0, 0, position, rotation, spacerLong, RADIAL);
+        appendPiece(sgeo, COLORS.spacer);
+        position = sgeo.endPosition;
+        rotation = sgeo.endRotation;
+      }
+    }
+
+    var sensorLong = Math.max(1, Math.round(LONGITUDINAL / 2));
+    var sensGeo = tubeGeometry(SENSOR_LEN, SENSOR_RAD, 0, 0, position, rotation, sensorLong, RADIAL);
+    var sensOffset = appendPiece(sensGeo, COLORS.sensor);
+    var sensCount = sensGeo.positions.length / 3;
+    lastRingStart = sensOffset + sensCount - RADIAL;
+    lastGroupCentroid = groupCentroidFrom(sensOffset, sensCount);
+
+    capRing(verts, norms, indices, colors, sectionColors[0], firstRingStart, firstGroupCentroid);
+    capRing(verts, norms, indices, colors, COLORS.sensor, lastRingStart, lastGroupCentroid);
+
+    var mins = [Infinity, Infinity, Infinity], maxs = [-Infinity, -Infinity, -Infinity];
+    for (var i2 = 0; i2 < verts.length; i2 += 3) {
+      for (var d = 0; d < 3; d++) {
+        if (verts[i2 + d] < mins[d]) mins[d] = verts[i2 + d];
+        if (verts[i2 + d] > maxs[d]) maxs[d] = verts[i2 + d];
+      }
+    }
+    var center = scaleVec3(addVec3(mins, maxs), 0.5);
+    var radius = lenVec3(subVec3(maxs, mins)) * 0.5;
+
+    return {
+      positions: new Float32Array(verts),
+      normals: new Float32Array(norms),
+      colors: new Float32Array(colors),
+      indices: new Uint16Array(indices),
+      center: center,
+      radius: radius,
+    };
+  }
+
+  // ---------- WebGL boilerplate ----------
+  var canvas = document.getElementById("gl");
+  var gl = canvas.getContext("webgl", { antialias: true, alpha: true, preserveDrawingBuffer: false });
+  if (!gl) {
+    canvas.replaceWith(document.createTextNode("WebGL is not available in this browser."));
+    return;
+  }
+
+  var vsSource = [
+    "attribute vec3 aPosition;",
+    "attribute vec3 aNormal;",
+    "attribute vec3 aColor;",
+    "uniform mat4 uMVP;",
+    "uniform mat3 uNormalMatrix;",
+    "varying vec3 vNormal;",
+    "varying vec3 vWorldPos;",
+    "varying vec3 vColor;",
+    "void main() {",
+    "  vWorldPos = aPosition;",
+    "  vNormal = normalize(uNormalMatrix * aNormal);",
+    "  vColor = aColor;",
+    "  gl_Position = uMVP * vec4(aPosition, 1.0);",
+    "}",
+  ].join("\n");
+
+  var fsSource = [
+    "precision mediump float;",
+    "varying vec3 vNormal;",
+    "varying vec3 vWorldPos;",
+    "varying vec3 vColor;",
+    "uniform vec3 uLightDir;",
+    "uniform vec3 uCameraPos;",
+    "void main() {",
+    "  vec3 N = normalize(vNormal);",
+    "  vec3 L = normalize(uLightDir);",
+    "  float diff = max(dot(N, L), 0.0);",
+    "  vec3 V = normalize(uCameraPos - vWorldPos);",
+    "  vec3 H = normalize(L + V);",
+    "  float spec = pow(max(dot(N, H), 0.0), 40.0) * 0.30;",
+    "  float rim = pow(1.0 - max(dot(N, V), 0.0), 2.2) * 0.16;",
+    "  float ambient = 0.34;",
+    "  vec3 color = vColor * (ambient + diff * 0.72) + vec3(spec) + rim * vec3(0.55, 0.75, 1.0);",
+    "  gl_FragColor = vec4(color, 1.0);",
+    "}",
+  ].join("\n");
+
+  var groundVs = [
+    "attribute vec2 aPos;",
+    "uniform mat4 uMVP;",
+    "uniform float uSize;",
+    "varying vec2 vWorldXZ;",
+    "void main() {",
+    "  vec3 p = vec3(aPos.x * uSize, 0.0, aPos.y * uSize);",
+    "  vWorldXZ = p.xz;",
+    "  gl_Position = uMVP * vec4(p, 1.0);",
+    "}",
+  ].join("\n");
+
+  var groundFs = [
+    "precision mediump float;",
+    "varying vec2 vWorldXZ;",
+    "uniform vec2 uShadowCenter;",
+    "uniform vec3 uFar;",
+    "uniform vec3 uNear;",
+    "void main() {",
+    "  float d = length(vWorldXZ - uShadowCenter);",
+    "  vec3 base = mix(uNear, uFar, smoothstep(0.02, 0.18, d));",
+    "  vec2 g = abs(fract(vWorldXZ * 26.0) - 0.5);",
+    "  float gridLine = 1.0 - smoothstep(0.0, 0.03, min(g.x, g.y));",
+    "  base = mix(base, base * 1.35, gridLine * 0.10);",
+    "  float shadow = smoothstep(0.11, 0.0, d);",
+    "  base = mix(base, base * 0.30, shadow * 0.75);",
+    "  float edgeFade = 1.0 - smoothstep(0.55, 1.0, length(vWorldXZ) / 0.9);",
+    "  gl_FragColor = vec4(base, clamp(edgeFade, 0.0, 1.0));",
+    "}",
+  ].join("\n");
+
+  function compileShader(type, source) {
+    var shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      console.error(gl.getShaderInfoLog(shader));
+    }
+    return shader;
+  }
+
+  function linkProgram(vsSrc, fsSrc) {
+    var program = gl.createProgram();
+    gl.attachShader(program, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error(gl.getProgramInfoLog(program));
+    }
+    return program;
+  }
+
+  var robotProgram = linkProgram(vsSource, fsSource);
+  var groundProgram = linkProgram(groundVs, groundFs);
+
+  var robotLoc = {
+    position: gl.getAttribLocation(robotProgram, "aPosition"),
+    normal: gl.getAttribLocation(robotProgram, "aNormal"),
+    color: gl.getAttribLocation(robotProgram, "aColor"),
+    mvp: gl.getUniformLocation(robotProgram, "uMVP"),
+    normalMatrix: gl.getUniformLocation(robotProgram, "uNormalMatrix"),
+    lightDir: gl.getUniformLocation(robotProgram, "uLightDir"),
+    cameraPos: gl.getUniformLocation(robotProgram, "uCameraPos"),
+  };
+
+  var groundLoc = {
+    pos: gl.getAttribLocation(groundProgram, "aPos"),
+    mvp: gl.getUniformLocation(groundProgram, "uMVP"),
+    size: gl.getUniformLocation(groundProgram, "uSize"),
+    shadowCenter: gl.getUniformLocation(groundProgram, "uShadowCenter"),
+    far: gl.getUniformLocation(groundProgram, "uFar"),
+    near: gl.getUniformLocation(groundProgram, "uNear"),
+  };
+
+  var positionBuffer = gl.createBuffer();
+  var normalBuffer = gl.createBuffer();
+  var colorBuffer = gl.createBuffer();
+  var indexBuffer = gl.createBuffer();
+  var indexCount = 0;
+
+  var groundQuad = new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]);
+  var groundBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, groundBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, groundQuad, gl.STATIC_DRAW);
+
+  function uploadRobot(geo) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.positions, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, normalBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.normals, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.colors, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.indices, gl.DYNAMIC_DRAW);
+    indexCount = geo.indices.length;
+  }
+
+  // ---------- camera matrices ----------
+  function mat4Perspective(fovy, aspect, near, far) {
+    var f = 1 / Math.tan(fovy / 2);
+    var nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0,
+    ]);
+  }
+
+  function mat4LookAt(eye, target, up) {
+    var z = normVec3(subVec3(eye, target));
+    var x = normVec3(crossVec3(up, z));
+    var y = crossVec3(z, x);
+    return new Float32Array([
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -dotVec3(x, eye), -dotVec3(y, eye), -dotVec3(z, eye), 1,
+    ]);
+  }
+
+  function mat4Multiply(a, b) {
+    var r = new Float32Array(16);
+    for (var col = 0; col < 4; col++) {
+      for (var row = 0; row < 4; row++) {
+        var sum = 0;
+        for (var k = 0; k < 4; k++) sum += a[k * 4 + row] * b[col * 4 + k];
+        r[col * 4 + row] = sum;
+      }
+    }
+    return r;
+  }
+
+  // ---------- interaction state ----------
+  var state = {
+    poses: [[15, 0], [-10, 90], [20, -45]],
+    azimuth: -2.2,
+    elevation: 0.34,
+    zoom: 1.0,
+    autoRotate: false,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+  };
+
+  var current = buildRobot(state.poses);
+  uploadRobot(current);
+
+  function rebuild() {
+    current = buildRobot(state.poses);
+    uploadRobot(current);
+  }
+
+  var sliderIds = ["t1", "p1", "t2", "p2", "t3", "p3"];
+  sliderIds.forEach(function (id) {
+    var el = document.getElementById(id);
+    var out = document.getElementById(id + "v");
+    el.addEventListener("input", function () {
+      out.textContent = el.value + "°";
+      var sectionIndex = parseInt(id[1], 10) - 1;
+      var comp = id[0] === "t" ? 0 : 1;
+      state.poses[sectionIndex][comp] = parseFloat(el.value);
+      rebuild();
+      updateHud();
+    });
+  });
+
+  function updateHud() {
+    document.getElementById("hudTheta").textContent =
+      state.poses.map(function (p) { return p[0].toFixed(0); }).join(" / ") + "°";
+    document.getElementById("hudPhi").textContent =
+      state.poses.map(function (p) { return p[1].toFixed(0); }).join(" / ") + "°";
+  }
+  updateHud();
+
+  var defaults = [[15, 0], [-10, 90], [20, -45]];
+  document.getElementById("btnReset").addEventListener("click", function () {
+    state.poses = defaults.map(function (p) { return p.slice(); });
+    sliderIds.forEach(function (id) {
+      var sectionIndex = parseInt(id[1], 10) - 1;
+      var comp = id[0] === "t" ? 0 : 1;
+      var el = document.getElementById(id);
+      var out = document.getElementById(id + "v");
+      el.value = state.poses[sectionIndex][comp];
+      out.textContent = el.value + "°";
+    });
+    rebuild();
+    updateHud();
+  });
+
+  var autoBtn = document.getElementById("btnAuto");
+  autoBtn.addEventListener("click", function () {
+    state.autoRotate = !state.autoRotate;
+    autoBtn.setAttribute("aria-pressed", state.autoRotate ? "true" : "false");
+  });
+
+  function pointerDown(x, y) {
+    state.dragging = true;
+    state.lastX = x;
+    state.lastY = y;
+  }
+  function pointerMove(x, y) {
+    if (!state.dragging) return;
+    var dx = x - state.lastX, dy = y - state.lastY;
+    state.lastX = x;
+    state.lastY = y;
+    state.azimuth -= dx * 0.008;
+    state.elevation = Math.max(-1.35, Math.min(1.35, state.elevation + dy * 0.008));
+  }
+  function pointerUp() { state.dragging = false; }
+
+  canvas.addEventListener("pointerdown", function (e) {
+    canvas.setPointerCapture(e.pointerId);
+    pointerDown(e.clientX, e.clientY);
+  });
+  canvas.addEventListener("pointermove", function (e) { pointerMove(e.clientX, e.clientY); });
+  canvas.addEventListener("pointerup", pointerUp);
+  canvas.addEventListener("pointercancel", pointerUp);
+  canvas.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    state.zoom = Math.max(0.5, Math.min(2.6, state.zoom * (1 + e.deltaY * 0.001)));
+  }, { passive: false });
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+  var lastTime = performance.now();
+
+  function frame(now) {
+    var dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (state.autoRotate && !state.dragging) state.azimuth += dt * 0.35;
+
+    resize();
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    var target = [current.center[0], Math.max(current.center[1], 0.02), current.center[2]];
+    var dist = Math.max(current.radius * 3.4, 0.05) * state.zoom;
+    var eye = [
+      target[0] + dist * Math.cos(state.elevation) * Math.sin(state.azimuth),
+      target[1] + dist * Math.sin(state.elevation),
+      target[2] + dist * Math.cos(state.elevation) * Math.cos(state.azimuth),
+    ];
+
+    var aspect = canvas.width / canvas.height;
+    var proj = mat4Perspective(0.6, aspect, 0.01, 10);
+    var view = mat4LookAt(eye, target, [0, 1, 0]);
+    var vp = mat4Multiply(proj, view);
+
+    // ground + soft contact shadow
+    gl.useProgram(groundProgram);
+    gl.uniformMatrix4fv(groundLoc.mvp, false, vp);
+    gl.uniform1f(groundLoc.size, Math.max(dist * 0.9, 0.14));
+    gl.uniform2f(groundLoc.shadowCenter, current.center[0], current.center[2]);
+    gl.uniform3f(groundLoc.near, 0.086, 0.098, 0.118);
+    gl.uniform3f(groundLoc.far, 0.039, 0.047, 0.058);
+    gl.bindBuffer(gl.ARRAY_BUFFER, groundBuffer);
+    gl.enableVertexAttribArray(groundLoc.pos);
+    gl.vertexAttribPointer(groundLoc.pos, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disableVertexAttribArray(groundLoc.pos);
+
+    // robot
+    gl.useProgram(robotProgram);
+    gl.uniformMatrix4fv(robotLoc.mvp, false, vp);
+    gl.uniformMatrix3fv(robotLoc.normalMatrix, false, new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]));
+    gl.uniform3f(robotLoc.lightDir, 0.45, 0.82, 0.35);
+    gl.uniform3f(robotLoc.cameraPos, eye[0], eye[1], eye[2]);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+    gl.enableVertexAttribArray(robotLoc.position);
+    gl.vertexAttribPointer(robotLoc.position, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, normalBuffer);
+    gl.enableVertexAttribArray(robotLoc.normal);
+    gl.vertexAttribPointer(robotLoc.normal, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
+    gl.enableVertexAttribArray(robotLoc.color);
+    gl.vertexAttribPointer(robotLoc.color, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+    gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+
+    gl.disableVertexAttribArray(robotLoc.position);
+    gl.disableVertexAttribArray(robotLoc.normal);
+    gl.disableVertexAttribArray(robotLoc.color);
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

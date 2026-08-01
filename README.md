@@ -7,9 +7,13 @@
 Unity package and demo project for simulating and driving a three-section constant-curvature soft robot, ported from a MATLAB `showRobot` reference model.
 
 <p align="center">
-  <img src="docs/images/soft_robot_bend_demo.gif" alt="Animated render of the soft robot bending through several theta/phi poses via SetPose" width="480">
+  <a href="https://jaomaitun-ctrl.github.io/jaomaisoftrobots-unity/viewer.html">
+    <img src="docs/images/soft_robot_bend_demo.gif" alt="Animated render of the soft robot bending through several theta/phi poses via SetPose" width="480">
+  </a>
   <br>
   <sub><code>SoftRobotConstantCurvature.SetPose()</code> cycling through a few bend configurations — same section → spacer → section → sensor chaining <code>RebuildRobot()</code> uses at runtime, rendered outside Unity for this preview.</sub>
+  <br><br>
+  <a href="https://jaomaitun-ctrl.github.io/jaomaisoftrobots-unity/viewer.html"><strong>🦾 Open the interactive 3D viewer</strong></a> — drag to orbit, scroll to zoom, sliders bend each section live in WebGL.
 </p>
 
 ## Features
@@ -38,6 +42,7 @@ Assets/SoftRobot/
 
 Assets/Scenes/SoftRobotDemo.unity   # Auto-generated demo scene (robot + ground + light + camera)
 generate_reference_obj.py           # Regenerates the static reference OBJ/MTL
+docs/viewer.html                    # Standalone WebGL preview (GitHub Pages), no Unity required
 ```
 
 ## Requirements
