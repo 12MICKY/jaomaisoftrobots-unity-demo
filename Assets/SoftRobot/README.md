@@ -94,3 +94,7 @@ robot.SetPose(
 ## Included static model
 
 `Models/SoftRobot_DefaultPose.obj` is a pre-generated reference pose using theta `[15, -10, 20]` degrees and phi `[0, 90, -45]` degrees. Drag it into a scene if you only need a fixed mesh. Use the procedural component when the robot must move.
+
+<p align="center">
+  <img src="../../docs/images/soft_robot_reference_pose.png" alt="Rendered preview of the default three-section soft robot pose" width="320">
+</p>

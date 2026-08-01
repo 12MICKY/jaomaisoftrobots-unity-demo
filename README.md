@@ -1,6 +1,16 @@
 # jaomaisoftrobots
 
+[![Unity](https://img.shields.io/badge/Unity-2021.3%20LTS%2B-black?logo=unity)](#requirements)
+[![Render Pipeline](https://img.shields.io/badge/Render%20Pipeline-URP-blue)](#requirements)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+
 Unity package and demo project for simulating and driving a three-section constant-curvature soft robot, ported from a MATLAB `showRobot` reference model.
+
+<p align="center">
+  <img src="docs/images/soft_robot_bend_demo.gif" alt="Animated render of the soft robot bending through several theta/phi poses via SetPose" width="480">
+  <br>
+  <sub><code>SoftRobotConstantCurvature.SetPose()</code> cycling through a few bend configurations — same section → spacer → section → sensor chaining <code>RebuildRobot()</code> uses at runtime, rendered outside Unity for this preview.</sub>
+</p>
 
 ## Features
 
